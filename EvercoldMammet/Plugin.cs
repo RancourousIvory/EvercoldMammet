@@ -36,7 +36,6 @@ public sealed class Plugin : IDalamudPlugin
     public PrepData Data { get; }
     public GameState State { get; }
     public List<PrepItem> Items { get; private set; } = new();
-    public DateTime? LastReadUtc { get; private set; }
 
     private readonly WindowSystem windows = new("EvercoldMammet");
     private readonly MainWindow mainWindow;
@@ -44,6 +43,8 @@ public sealed class Plugin : IDalamudPlugin
     private DateTime? pendingSince = DateTime.MinValue;
     private DateTime lastRead = DateTime.MinValue;
     private bool readFailed;
+    private long dtrMinute;
+    private List<PrepItem>? dtrItems;
 
     public Plugin()
     {
@@ -62,10 +63,11 @@ public sealed class Plugin : IDalamudPlugin
         dtrEntry.OnClick = _ => mainWindow.Toggle();
 
         PluginInterface.UiBuilder.Draw += windows.Draw;
-        PluginInterface.UiBuilder.OpenMainUi += mainWindow.Toggle;
-        PluginInterface.UiBuilder.OpenConfigUi += mainWindow.Toggle;
+        PluginInterface.UiBuilder.OpenMainUi += OpenWindow;
+        PluginInterface.UiBuilder.OpenConfigUi += OpenWindow;
         Framework.Update += OnUpdate;
         ClientState.Login += Request;
+        ClientState.Logout += OnLogout;
         ClientState.LevelChanged += OnLevelChanged;
         UnlockState.Unlock += OnUnlock;
         GameInventory.InventoryChanged += OnInventoryChanged;
@@ -78,11 +80,12 @@ public sealed class Plugin : IDalamudPlugin
         GameInventory.InventoryChanged -= OnInventoryChanged;
         UnlockState.Unlock -= OnUnlock;
         ClientState.LevelChanged -= OnLevelChanged;
+        ClientState.Logout -= OnLogout;
         ClientState.Login -= Request;
         Framework.Update -= OnUpdate;
         PluginInterface.UiBuilder.Draw -= windows.Draw;
-        PluginInterface.UiBuilder.OpenMainUi -= mainWindow.Toggle;
-        PluginInterface.UiBuilder.OpenConfigUi -= mainWindow.Toggle;
+        PluginInterface.UiBuilder.OpenMainUi -= OpenWindow;
+        PluginInterface.UiBuilder.OpenConfigUi -= OpenWindow;
         CommandManager.RemoveHandler(Command);
         dtrEntry.Remove();
         windows.RemoveAllWindows();
@@ -90,6 +93,14 @@ public sealed class Plugin : IDalamudPlugin
     }
 
     public void Request() => pendingSince ??= DateTime.UtcNow;
+    private void OpenWindow() => mainWindow.IsOpen = true;
+
+    private void OnLogout(int type, int code)
+    {
+        State.Clear();
+        Items = new();
+    }
+
     private void OnLevelChanged(uint classJobId, uint level) => Request();
     private void OnUnlock(Lumina.Excel.RowRef rowRef) => Request();
     private void OnInventoryChanged(IReadOnlyCollection<Dalamud.Game.Inventory.InventoryEventArgTypes.InventoryEventArgs> events) => Request();
@@ -120,10 +131,9 @@ public sealed class Plugin : IDalamudPlugin
             try
             {
                 if (State.Read())
-                {
                     Items = Checklist.Build(Data, State.Snapshot, now);
-                    LastReadUtc = now;
-                }
+                else
+                    Request(); // bags still loading: try again shortly instead of at the next fallback
                 readFailed = false;
             }
             catch (Exception e)
@@ -134,15 +144,26 @@ public sealed class Plugin : IDalamudPlugin
             }
         }
 
-        dtrEntry.Shown = Config.ShowServerInfoBar && now < PrepData.LaunchUtc;
-        if (dtrEntry.Shown)
-        {
-            var todo = Items.Count(i => i.Status == Status.Todo);
-            dtrEntry.Text = $"Evercold {Countdown(PrepData.EarlyAccessUtc - now)}" + (todo > 0 ? $" · {todo} to do" : "");
-            dtrEntry.Tooltip = $"Early access {PrepData.EarlyAccessUtc.ToLocalTime():ddd d MMM, HH:mm}\nLaunch {PrepData.LaunchUtc.ToLocalTime():ddd d MMM}"
-                               + (todo > 0 ? "\n" + string.Join("\n", Items.Where(i => i.Status == Status.Todo).Take(5).Select(i => "• " + i.Title)) : "")
-                               + "\nClick: open Evercold Mammet";
-        }
+        UpdateServerInfoBar(now);
+    }
+
+    /// <summary>Rebuilds the entry's text only after a read or when the minute changes, not every frame.</summary>
+    private void UpdateServerInfoBar(DateTime now)
+    {
+        var shown = Config.ShowServerInfoBar && now < PrepData.LaunchUtc;
+        if (dtrEntry.Shown != shown)
+            dtrEntry.Shown = shown;
+        var minute = now.Ticks / TimeSpan.TicksPerMinute;
+        if (!shown || minute == dtrMinute && ReferenceEquals(dtrItems, Items))
+            return;
+        dtrMinute = minute;
+        dtrItems = Items;
+        var todo = Items.Where(i => i.Status == Status.Todo).ToList();
+        dtrEntry.Text = $"Evercold {Countdown(PrepData.EarlyAccessUtc - now)}" + (todo.Count > 0 ? $" · {todo.Count} to do" : "");
+        dtrEntry.Tooltip = $"Early access {PrepData.EarlyAccessUtc.ToLocalTime():ddd d MMM, HH:mm}\nLaunch {PrepData.LaunchDate}"
+                           + (now < PrepData.EarlyAccessUtc ? "\nServers close for maintenance before early access" : "")
+                           + (todo.Count > 0 ? "\n" + string.Join("\n", todo.Take(5).Select(i => "• " + i.Title)) : "")
+                           + "\nClick: open Evercold Mammet";
     }
 
     public static string Countdown(TimeSpan left) =>

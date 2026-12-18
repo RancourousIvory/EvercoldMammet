@@ -5,7 +5,7 @@
 
 A Dalamud plugin that checks your character against a list of things to get done before **Evercold** (patch 8.0). Early access starts 19 Feb 2027 and launch is 23 Feb 2027. It reads your game state and shows what's done and what's left. Every note says whether the advice comes from Square Enix, a written guide or the community.
 
-`/evercold` opens the checklist. The server info bar shows a countdown to early access and how many items are left to do; click it to open the window.
+`/evercold` opens the checklist. The server info bar shows a countdown to early access and how many items are left to do; click it to open the window. The servers close for maintenance before early access; no time has been announced, so finish a few days ahead.
 
 ## What it checks
 
@@ -15,7 +15,7 @@ A Dalamud plugin that checks your character against a list of things to get done
 | Ends at 8.0 | PvP Series rewards not yet claimed (this series and the previous one), and Keybound Brawler unlockables you haven't learned, with their MGC cost |
 | Spend before 8.0 | Named tomestones you hold (Poetics and the named ones are being removed), and fishing bait (bait stops being an item, so don't buy more) |
 | New jobs (Bastion, Zephyr) | Your best Fending and Aiming level 90 set against i660 (Augmented Credendum), a combat job at 90, and Halone's Earring |
-| Levels | Combat jobs, healers, crafters and gatherers at 100 |
+| Levels | Combat jobs (limited jobs aside), healers, crafters and gatherers at 100 |
 | Bank launch-day EXP | When to pick up a Wondrous Tails journal so it lasts into early access, plus how many quests, leves and allied society dailies you're holding |
 | Inventory | Free bag slots |
 | Currencies | GC seals, bicolor gemstones, nuts and similar against their caps |

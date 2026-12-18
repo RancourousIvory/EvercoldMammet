@@ -53,8 +53,16 @@ public sealed class PrepData
     /// <summary>Early access: Friday 19 February 2027, about 1:00 a.m. PST (official product page).</summary>
     public static readonly DateTime EarlyAccessUtc = new(2027, 2, 19, 9, 0, 0, DateTimeKind.Utc);
 
-    /// <summary>Release: Tuesday 23 February 2027 (official). No hour was announced, so this is the start of the day in UTC.</summary>
-    public static readonly DateTime LaunchUtc = new(2027, 2, 23, 0, 0, 0, DateTimeKind.Utc);
+    /// <summary>
+    /// Release: Tuesday 23 February 2027 (official). No hour was announced, so this assumes the early access hour.
+    /// Show it with <see cref="LaunchDate"/>, which never shifts the day to the player's time zone.
+    /// </summary>
+    public static readonly DateTime LaunchUtc = new(2027, 2, 23, 9, 0, 0, DateTimeKind.Utc);
+
+    public static string LaunchDate => LaunchUtc.ToString("ddd d MMM");
+
+    /// <summary>ItemAction type of coffers and other containers: used from the bags, but nothing you learn.</summary>
+    private const uint ContainerAction = 4647;
 
     /// <summary>"Windborne" (Patch 7.56): the last Dawntrail main scenario quest as of 7.58.</summary>
     public const uint FinalDawntrailMsq = 71014;
@@ -116,7 +124,7 @@ public sealed class PrepData
                 foreach (var r in e.ReceiveItems.Where(r => r.Item.RowId != 0))
                     if (items.TryGetRow(r.Item.RowId, out var it))
                         KeyboundShop.Add(new ShopEntry(it.RowId, it.Name.ExtractText(), it.ItemUICategory.ValueNullable?.Name.ExtractText() ?? "",
-                            cost, it.ItemAction.RowId != 0));
+                            cost, it.ItemAction.RowId != 0 && it.ItemAction.ValueNullable?.Action.RowId != ContainerAction));
             }
         }
         if (KeyboundShop.Count == 0)
@@ -166,12 +174,11 @@ public sealed class PrepData
                 32 => JobKind.Gatherer,
                 _ => (JobKind?)null,
             };
-            if (kind == null)
+            // Limited jobs (Blue Mage, Beastmaster) have their own caps and don't count toward "every combat job".
+            if (kind == null || c.IsLimitedJob)
                 continue;
-            // One entry per shared level: the job where there is one (ARC and BRD share a bar; list BRD).
+            // A class is listed as its job (ARC and BRD share a level; list BRD). SMN and SCH share one too, but are both jobs.
             if (kind == JobKind.Combat && c.JobIndex == 0 && sheets.Sheet<ClassJob>().Any(j => j.RowId != c.RowId && j.ExpArrayIndex == c.ExpArrayIndex && j.JobIndex > 0))
-                continue;
-            if (Jobs.Any(j => j.ExpArrayIndex == c.ExpArrayIndex))
                 continue;
             Jobs.Add(new JobInfo(c.RowId, c.ExpArrayIndex, c.Abbreviation.ExtractText(), kind.Value, c.Role));
         }

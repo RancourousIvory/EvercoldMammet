@@ -32,6 +32,8 @@ Check(d.Tomestones.Any(t => t.Name.EndsWith("Poetics")) && d.Tomestones.Count is
 // Keybound shop, found by its currency.
 Console.WriteLine($"   Keybound shop: {d.KeyboundShop.Count} items, {d.KeyboundShop.Count(e => e.Unlockable)} unlockable");
 Check(d.KeyboundShop.Any(e => e.Name == "Magitek Scorpion Identification Key" && e.Cost == 430 && e.Unlockable), "Keybound shop has the Magitek Scorpion key at 430 MGC");
+foreach (var e in d.KeyboundShop) Console.WriteLine($"     {(e.Unlockable ? "learn" : "     ")} {e.Name} ({e.Category}, {e.Cost} MGC)");
+Check(d.KeyboundShop.Any(e => e.Name == "Keybound Coffer" && !e.Unlockable), "the Keybound Coffer isn't counted as something to learn");
 Check(d.KeyboundShop.Any(e => e.Name == "Wind-up Barret" && e.Unlockable), "Keybound shop has Wind-up Barret");
 
 // Leveling gear.
@@ -49,6 +51,11 @@ Check(d.Bait.Contains(items.First(i => i.Name.ExtractText() == "Versatile Lure")
 Check(d.Jobs.Count(j => j.Kind == JobKind.Crafter) == 8 && d.Jobs.Count(j => j.Kind == JobKind.Gatherer) == 3, "8 crafters, 3 gatherers");
 Check(d.Jobs.Any(j => j.Abbreviation == "BRD") && !d.Jobs.Any(j => j.Abbreviation == "ARC"), "ARC and BRD counted once, as BRD");
 Console.WriteLine("   combat: " + string.Join(" ", d.Jobs.Where(j => j.Kind == JobKind.Combat).Select(j => j.Abbreviation)));
+
+var combat = d.Jobs.Where(j => j.Kind == JobKind.Combat).ToList();
+Check(combat.Any(j => j.Abbreviation == "SMN") && combat.Count(j => j.Role == 4) == 4, "Summoner and all 4 healers (Scholar too) counted");
+Check(!combat.Any(j => j.Abbreviation is "BLU" or "BST"), "limited jobs not counted");
+Check(PrepData.LaunchDate.Contains("23"), $"launch shows as the 23rd in every time zone ({PrepData.LaunchDate})");
 
 // Wondrous Tails timing: a journal picked up from this date lasts into early access.
 Check(Checklist.JournalPickupFrom == new DateTime(2027, 2, 9, 8, 0, 0, DateTimeKind.Utc), $"journal pickup window opens {Checklist.JournalPickupFrom:yyyy-MM-dd HH:mm} UTC (Tue 9 Feb 2027)");
@@ -81,6 +88,21 @@ Check(fendItem.Status == Status.Done, "ready: Fending leveling set complete");
 Check(c2.Single(i => i.Group == Checklist.Story).Status == Status.Done, "ready: story done");
 Check(c2.Single(i => i.Title.StartsWith("Named tomestones")).Status == Status.Done, "ready: no tomestones left");
 Check(c2.Single(i => i.Title.StartsWith("Wondrous Tails")).Status == Status.Done, "ready: a full journal lasts into early access");
+
+Check(ready.Level(0) == 100 && c2.Single(i => i.Title.StartsWith("Combat jobs")).Status == Status.Done, "ready: every combat job at 100 is done");
+var learned = new Snapshot { ItemUnlocked = id => d.KeyboundShop.Any(e => e.ItemId == id && e.Unlockable) };
+Check(Checklist.Build(d, learned, now).Single(i => i.Title.StartsWith("Keybound Brawler")).Status == Status.Done, "Keybound is done once every reward is learned");
+
+// Wondrous Tails by date and journal held.
+PrepItem Tails(DateTime at, DateTime? expires, int stickers = 0) =>
+    Checklist.Build(d, new Snapshot { HasJournal = expires != null, JournalExpiresUtc = expires, Stickers = stickers }, at).Single(i => i.Title.StartsWith("Wondrous Tails"));
+DateTime Utc(int month, int day, int hour) => new(2027, month, day, hour, 0, 0, DateTimeKind.Utc);
+Check(Tails(Utc(2, 10, 12), Utc(2, 16, 8)).Lines.Any(l => l.StartsWith("Hand in the journal you hold first")), "pickup week with an old journal: hand it in first");
+Check(Tails(Utc(2, 10, 12), null).Lines.Any(l => l.StartsWith("Best picked up before")), "pickup week: shows when the window closes");
+Check(Tails(Utc(2, 17, 12), null).Lines.Any(l => l.StartsWith("Picked up this week")), "last week: the next journal waits for the reset");
+Check(!Tails(now, now.AddDays(-1)).Lines.Any(l => l.Length > 0), "an expired journal counts as none");
+Check(Tails(Utc(2, 19, 12), Utc(2, 23, 8), 9) is { Status: Status.Todo } t && t.Title.Contains("hand in"), "early access: hand in the banked journal");
+Check(Checklist.Build(d, fresh, Utc(2, 19, 12)).All(i => i.Group is Checklist.Story or Checklist.Bank), "early access: passed deadlines are gone");
 
 // One ring held once can't fill both ring slots.
 var oneRing = new Snapshot { HeldGear = [rings[0].ItemId], ItemCount = id => id == rings[0].ItemId ? 1 : 0 };

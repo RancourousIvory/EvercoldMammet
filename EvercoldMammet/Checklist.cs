@@ -37,6 +37,10 @@ public static class Checklist
 
     public static List<PrepItem> Build(PrepData d, Snapshot s, DateTime nowUtc)
     {
+        // Once early access opens the deadlines have passed; what's left is the story gate and handing in what was banked.
+        if (nowUtc >= PrepData.EarlyAccessUtc)
+            return [Msq(d, s), WondrousTails(s, nowUtc), Banked(s)];
+
         var list = new List<PrepItem>();
         list.Add(Msq(d, s));
         list.AddRange(Pvp(s));
@@ -58,11 +62,11 @@ public static class Checklist
     private static PrepItem Msq(PrepData d, Snapshot s)
     {
         if (s.QuestDone(PrepData.FinalDawntrailMsq))
-            return PrepItem.Of(Story, "Dawntrail story finished (Windborne)", Status.Done, Source.Official,
+            return PrepItem.Of(Story, "Dawntrail story finished (Windborne)", Status.Done, Source.Guide,
                 "Early access needs Dawntrail registered and \"certain quests\" completed (official product page). Windborne (7.56) is the last Dawntrail main scenario quest (guide).");
         var left = d.DawntrailMsq.Where(q => !s.QuestDone(q.RowId)).ToList();
         var next = left.FirstOrDefault();
-        return PrepItem.Of(Story, $"Finish the Dawntrail story: {left.Count} of {d.DawntrailMsq.Count} quests left", Status.Todo, Source.Official,
+        return PrepItem.Of(Story, $"Finish the Dawntrail story: {left.Count} of {d.DawntrailMsq.Count} quests left", Status.Todo, Source.Guide,
             "Early access needs \"certain quests\" completed (official, not named). Evercold continues from Windborne, the last 7.56 quest (guide). " +
             "Tales of Adventure: Winter's Prelude (Road to Evercold, needs Endwalker done) skips 6.1 through 7.4 but not 7.5 or 7.56.",
             next == null ? [] : [$"Next: {next.Name}", $"Last: {d.DawntrailMsq[^1].Name}"]);
@@ -96,6 +100,8 @@ public static class Checklist
         var mgc = s.ItemCount(PrepData.Mgc);
         var need = missing.Sum(e => e.Cost);
         var lines = missing.Select(e => $"{e.Name} ({e.Category}, {e.Cost:N0} MGC)").ToList();
+        foreach (var e in d.KeyboundShop.Where(e => !e.Unlockable && !IsWearable(e.Category)))
+            lines.Add($"Also sold, not counted: {e.Name} ({e.Cost:N0} MGC)");
         if (outfit.Count > 0)
             lines.Add($"Outfit pieces held in bags or armoury: {outfitHeld}/{outfit.Count} (the armoire and glamour dresser aren't counted)");
         return PrepItem.Of(Ending,
@@ -126,7 +132,7 @@ public static class Checklist
         return PrepItem.Of(Spend,
             kinds.Count == 0 ? "Fishing bait: none held" : $"Fishing bait: {kinds.Count} kinds, {kinds.Sum(x => x.n):N0} pieces held. Don't buy more",
             Status.Info, Source.Official,
-            "In 8.0 bait stops being an item: it comes from NPCs for gil, Fisher levels or quests, and \"the bait you currently possess will be collected by a certain NPC and exchanged for gil or scrips\" (Fan Festival 2026 Q&A)."
+            "In 8.0 bait stops being an item: you get it from NPCs for gil, by leveling Fisher or from quests, and use it indefinitely, and \"the bait you currently possess will be collected by a certain NPC and exchanged for gil or scrips\" (Fan Festival 2026 Q&A)."
             + (s.SaddlebagRead ? "" : " Saddlebag not counted: open it once to include it."));
     }
 
@@ -168,7 +174,7 @@ public static class Checklist
         return PrepItem.Of(NewJobs, $"{set} set for {job}: {good}/{picks.Count} slots at i{PrepData.Level90Target}+ (level 90)",
             good == picks.Count ? Status.Done : Status.Todo, Source.Guide,
             $"The new jobs are expected to start at level 90 (guides; not yet official). Augmented Credendum of {set} (i{PrepData.Level90Target}, Poetics, Old Sharlayan) is the best level 90 gear. " +
-            "Bastion is a tank and Zephyr physical ranged (official); that they wear Fending and Aiming is the usual pattern, not announced. Bags, armoury and equipped gear are counted.",
+            "Bastion is a tank and Zephyr physical ranged (official); that they wear Fending and Aiming is the usual pattern, not announced. Both can only be played in Evolved Mode (official). Bags, armoury and equipped gear are counted.",
             lines.ToArray());
     }
 
@@ -183,15 +189,15 @@ public static class Checklist
     private static PrepItem Earring(PrepData d, Snapshot s) =>
         s.ItemCount(PrepData.HalonesEarring) > 0
             ? PrepItem.Of(NewJobs, "Halone's Earring (pre-order bonus) in your gear", Status.Done, Source.Official,
-                "+30% EXP from levels 1 to 100, Disciples of War and Magic only (official product page).")
+                "+30% EXP from defeating enemies, levels 1 to 100, Disciples of War and Magic only (official product page).")
             : PrepItem.Of(NewJobs, "Halone's Earring: not held", Status.Info, Source.Official,
-                "Pre-order bonus: +30% EXP for levels 1–100 on Disciples of War and Magic (official). Mog Station pre-orders register automatically; retailer codes are registered on the Mog Station. Check your armoury and the moogle letters if you pre-ordered.");
+                "Pre-order bonus: +30% EXP from defeating enemies, levels 1–100, on Disciples of War and Magic (official). Mog Station pre-orders register automatically; retailer codes are registered on the Mog Station. Check your armoury and the moogle letters if you pre-ordered.");
 
     private static IEnumerable<PrepItem> JobLevels(PrepData d, Snapshot s)
     {
         foreach (var (kind, name, source, why) in new[]
                  {
-                     (JobKind.Combat, "Combat jobs", Source.Community, "Every combat job at the cap earns the Outrunner mount (community). Healers will be in short supply in queues with a new tank and DPS arriving (community)."),
+                     (JobKind.Combat, "Combat jobs", Source.Guide, "Every combat job at the cap, limited jobs aside, earns the Outrunner mount (achievement \"A Life of Adventure VI\", guide). Healers will be in short supply in queues with a new tank and DPS arriving (community)."),
                      (JobKind.Crafter, "Crafters", Source.Guide, "Crafters and gatherers at 100 can start on 8.0 recipes and nodes right away (guide)."),
                      (JobKind.Gatherer, "Gatherers", Source.Guide, "Crafters and gatherers at 100 can start on 8.0 recipes and nodes right away (guide)."),
                  })
@@ -223,16 +229,30 @@ public static class Checklist
     private static PrepItem WondrousTails(Snapshot s, DateTime nowUtc)
     {
         var from = JournalPickupFrom;
+        var lastReset = WeekStart(PrepData.EarlyAccessUtc);
         const string why = "A completed Wondrous Tails journal gives half a level of EXP on the job you hand it in on. A journal lasts until the reset after next, " +
                            "so one picked up in the right week and finished can be handed in when early access opens, then a new one picked up (community).";
-        if (s.HasJournal && s.JournalExpiresUtc is { } exp && exp > PrepData.EarlyAccessUtc)
-            return PrepItem.Of(Bank, $"Wondrous Tails: {s.Stickers}/9 stickers, lasts into early access (expires {exp:MMM d})",
+        // An expired journal can't be handed in any more, so it counts as none.
+        var expires = s.HasJournal && s.JournalExpiresUtc is { } e && e > nowUtc ? e : (DateTime?)null;
+        if (nowUtc >= PrepData.EarlyAccessUtc)
+            return expires is { } last
+                ? PrepItem.Of(Bank, $"Wondrous Tails: hand in your journal before {Local(last)} ({s.Stickers}/9 stickers)", Status.Todo, Source.Community, why)
+                : PrepItem.Of(Bank, "Wondrous Tails: no banked journal to hand in", Status.Info, Source.Community, why);
+        if (expires > PrepData.EarlyAccessUtc)
+            return PrepItem.Of(Bank, $"Wondrous Tails: {s.Stickers}/9 stickers, lasts into early access (expires {Local(expires.Value)})",
                 s.Stickers >= 9 ? Status.Done : Status.Todo, Source.Community, why);
         if (nowUtc < from)
-            return PrepItem.Of(Bank, $"Wondrous Tails: pick up a journal on or after {from:ddd MMM d} and finish it before early access", Status.Info, Source.Community, why,
-                s.HasJournal ? $"Your current journal expires {s.JournalExpiresUtc:MMM d}: hand it in before then." : "");
-        return PrepItem.Of(Bank, "Wondrous Tails: pick up a journal now and finish it before early access", Status.Todo, Source.Community, why);
+            return PrepItem.Of(Bank, $"Wondrous Tails: pick up a journal after the reset on {Local(from)} and finish it before the 8.0 maintenance", Status.Info, Source.Community, why,
+                expires is { } held ? $"Your current journal expires {Local(held)}: hand it in before then." : "");
+        return PrepItem.Of(Bank, "Wondrous Tails: pick up a journal now and finish it before the 8.0 maintenance", Status.Todo, Source.Community, why,
+            expires is { } old ? $"Hand in the journal you hold first: it expires {Local(old)}, before early access." : "",
+            nowUtc < lastReset
+                ? $"Best picked up before {Local(lastReset)}: then you can take a new one as soon as early access opens."
+                : $"Picked up this week, it still lasts into early access, but the next one has to wait for the reset on {Local(lastReset.AddDays(7))}.");
     }
+
+    /// <summary>A moment in the player's own time zone, like the dates in the window header.</summary>
+    private static string Local(DateTime utc) => utc.ToLocalTime().ToString("ddd d MMM, HH:mm");
 
     private static PrepItem Banked(Snapshot s) =>
         PrepItem.Of(Bank, $"Banked turn-ins: {s.AcceptedQuests}/30 quests, {s.AcceptedLeves} leves, {s.AcceptedSocietyQuests} allied society quests",

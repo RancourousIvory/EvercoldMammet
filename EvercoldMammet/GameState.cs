@@ -39,6 +39,14 @@ public sealed unsafe class GameState
         unlockables = data.KeyboundShop.Where(e => e.Unlockable).Select(e => e.ItemId).ToArray();
     }
 
+    /// <summary>Forget the character (logout), so its checklist isn't shown for the next one.</summary>
+    public void Clear()
+    {
+        Valid = false;
+        Snapshot = new Snapshot();
+    }
+
+    /// <summary>False when there is nothing to read yet: no character, or its bags are still loading after login.</summary>
     public bool Read()
     {
         var ps = PlayerState.Instance();
@@ -49,6 +57,15 @@ public sealed unsafe class GameState
             Valid = false;
             return false;
         }
+
+        bool Loaded(InventoryType type)
+        {
+            var c = inv->GetInventoryContainer(type);
+            return c != null && c->IsLoaded;
+        }
+        // Reading now would call tomestones spent and the bags full. Keep the last good read and try again.
+        if (!Bags.All(Loaded) || !Loaded(InventoryType.Currency))
+            return false;
 
         var counts = new Dictionary<uint, int>();
         var free = 0;
@@ -76,8 +93,7 @@ public sealed unsafe class GameState
         var saddlebagRead = false;
         foreach (var t in Saddlebag)
         {
-            var c = inv->GetInventoryContainer(t);
-            saddlebagRead |= c != null && c->IsLoaded;
+            saddlebagRead |= Loaded(t);
             Count(t, false);
         }
 

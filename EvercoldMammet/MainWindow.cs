@@ -30,7 +30,10 @@ public sealed class MainWindow : ThemedWindow
         var now = DateTime.UtcNow;
         ImGui.TextColored(Blue, $"Early access {Plugin.Countdown(PrepData.EarlyAccessUtc - now)}");
         ImGui.SameLine();
-        ImGui.TextColored(Grey, $"({PrepData.EarlyAccessUtc.ToLocalTime():ddd d MMM, HH:mm})   Launch {Plugin.Countdown(PrepData.LaunchUtc - now)} ({PrepData.LaunchUtc.ToLocalTime():ddd d MMM})");
+        ImGui.TextColored(Grey, $"({PrepData.EarlyAccessUtc.ToLocalTime():ddd d MMM, HH:mm})   Launch {Plugin.Countdown(PrepData.LaunchUtc - now)} ({PrepData.LaunchDate})");
+        Wrapped(Grey, now < PrepData.EarlyAccessUtc
+            ? "The servers close for maintenance before early access. No time is announced yet (Dawntrail's took about two days), so don't leave things for the last days."
+            : "Early access has started, so the preparation list is over. Hand in what you banked.");
 
         var c = plugin.Config;
         var changed = ImGui.Checkbox("Hide done", ref c.HideDone);
@@ -69,10 +72,10 @@ public sealed class MainWindow : ThemedWindow
             ImGui.Spacing();
             ImGui.TextColored(Amber, "Game data didn't match what this plugin expects (after a patch?):");
             foreach (var p in plugin.Data.Problems)
-                ImGui.BulletText(p);
+                Bullet(p);
         }
         ImGui.Spacing();
-        ImGui.TextColored(Grey, "Official = Square Enix (site, Letter, Fan Festival Q&A). Guide = written guides. Community = videos and players.\n" +
+        Wrapped(Grey, "Official = Square Enix (site, Letter, Fan Festival Q&A). Guide = written guides. Community = videos and players.\n" +
                                 "Evercold details not yet announced are marked as guesses in each note. Nothing here is sent to the server.");
         ImGui.EndChild();
     }
@@ -90,14 +93,26 @@ public sealed class MainWindow : ThemedWindow
         ImGui.TextWrapped(item.Title);
         ImGui.Indent();
         foreach (var line in item.Lines.Where(l => l.Length > 0))
-            ImGui.BulletText(line);
+            Bullet(line);
         if (showWhy)
         {
-            ImGui.PushStyleColor(ImGuiCol.Text, Grey);
-            ImGui.TextWrapped($"{item.Why} [{item.Source}]");
-            ImGui.PopStyleColor();
+            Wrapped(Grey, $"{item.Why} [{item.Source}]");
         }
         ImGui.Unindent();
         ImGui.Spacing();
+    }
+
+    private static void Wrapped(Vector4 colour, string text)
+    {
+        ImGui.PushStyleColor(ImGuiCol.Text, colour);
+        ImGui.TextWrapped(text);
+        ImGui.PopStyleColor();
+    }
+
+    /// <summary>A bullet whose text wraps; ImGui's own BulletText runs off the edge of a narrow window.</summary>
+    private static void Bullet(string text)
+    {
+        ImGui.Bullet();
+        ImGui.TextWrapped(text);
     }
 }

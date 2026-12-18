@@ -1,0 +1,31 @@
+[
+  {
+    "Author": "RancourousIvory",
+    "Name": "Evercold Mammet",
+    "InternalName": "EvercoldMammet",
+    "AssemblyVersion": "0.1.0.0",
+    "Description": "A preparation checklist for Final Fantasy XIV: Evercold, worked out from your character: Dawntrail story progress, tomestones that go away at 8.0, leveling gear for the new tank and physical ranged jobs, rewards that end at 8.0 (PvP series, Keybound Brawler), launch-day EXP you can bank, and currencies. Every item says where its advice comes from.",
+    "ApplicableVersion": "any",
+    "RepoUrl": "https://github.com/RancourousIvory/EvercoldMammet",
+    "Tags": [
+      "evercold",
+      "8.0",
+      "expansion",
+      "preparation",
+      "checklist"
+    ],
+    "DalamudApiLevel": 15,
+    "LoadRequiredState": 0,
+    "LoadSync": false,
+    "CanUnloadAsync": false,
+    "LoadPriority": 0,
+    "Punchline": "Get ready for Evercold: what to finish, spend and stock before 8.0.",
+    "AcceptsFeedback": true,
+    "DownloadLinkInstall": "https://github.com/RancourousIvory/EvercoldMammet/releases/download/v0.1.0.0/latest.zip",
+    "DownloadLinkUpdate": "https://github.com/RancourousIvory/EvercoldMammet/releases/download/v0.1.0.0/latest.zip",
+    "DownloadLinkTesting": "https://github.com/RancourousIvory/EvercoldMammet/releases/download/v0.1.0.0/latest.zip",
+    "IsHide": false,
+    "IsTestingExclusive": false,
+    "LastUpdate": 1797615066
+  }
+]

@@ -1,0 +1,64 @@
+# Evercold Mammet
+
+> [!NOTE]
+> **AI disclosure:** This plugin was created with the use of AI (Anthropic's Claude).
+
+A Dalamud plugin that checks your character against a list of things to get done before **Evercold** (patch 8.0). Early access starts 19 Feb 2027 and launch is 23 Feb 2027. It reads your game state and shows what's done and what's left. Every note says whether the advice comes from Square Enix, a written guide or the community.
+
+`/evercold` opens the checklist. The server info bar shows a countdown to early access and how many items are left to do; click it to open the window.
+
+## What it checks
+
+| Section | Checks |
+|---|---|
+| Story | Dawntrail MSQ through Windborne (7.56): how many quests are left and which is next |
+| Ends at 8.0 | PvP Series rewards not yet claimed (this series and the previous one), and Keybound Brawler unlockables you haven't learned, with their MGC cost |
+| Spend before 8.0 | Named tomestones you hold (Poetics and the named ones are being removed), and fishing bait (bait stops being an item, so don't buy more) |
+| New jobs (Bastion, Zephyr) | Your best Fending and Aiming level 90 set against i660 (Augmented Credendum), a combat job at 90, and Halone's Earring |
+| Levels | Combat jobs, healers, crafters and gatherers at 100 |
+| Bank launch-day EXP | When to pick up a Wondrous Tails journal so it lasts into early access, plus how many quests, leves and allied society dailies you're holding |
+| Inventory | Free bag slots |
+| Currencies | GC seals, bicolor gemstones, nuts and similar against their caps |
+
+Bags, armoury chest, equipped gear, crystals and currency are counted. The saddlebag is counted once you've opened it this session; the PvP profile once it has loaded. Nothing is sent to the server.
+
+See [SOURCES.md](SOURCES.md) for where each piece of advice comes from.
+
+## Install
+
+Evercold Mammet isn't in the official Dalamud plugin list. Add its custom repository instead:
+
+1. In game, type `/xlsettings` and open the **Experimental** tab.
+2. Under **Custom Plugin Repositories**, paste this URL into an empty row, click **+**, tick **Enabled**, and **Save**:
+   ```
+   https://raw.githubusercontent.com/RancourousIvory/EvercoldMammet/main/repo.json
+   ```
+3. Type `/xlplugins`, search for **Evercold Mammet** and install it. Updates arrive through the plugin installer like any other plugin.
+
+Custom repositories aren't reviewed by the Dalamud team. Only add repositories you trust.
+
+## Building from source
+
+1. Build: `dotnet build -c Release` in `EvercoldMammet/` (needs the .NET 10 SDK and XIVLauncher installed).
+2. In game: `/xlsettings` → **Experimental** → **Dev Plugin Locations** → add
+   the full path to `EvercoldMammet\bin\Release\EvercoldMammet.dll` in your clone → Save.
+3. `/xlplugins` → **Dev Tools** → **Installed Dev Plugins** → enable **Evercold Mammet**.
+
+After a rebuild, disable and re-enable the plugin (or turn on auto-reload in the dev plugin list).
+
+## Releasing
+
+Push a version tag such as `v0.1.0.0`. The Release workflow builds the plugin with that version, attaches `latest.zip` to a GitHub release, and updates `repo.json` on `main`.
+
+## Tests
+
+```
+dotnet build EvercoldMammet/EvercoldMammet.csproj
+cd tests/PrepHarness && dotnet run
+```
+
+The harness builds every table from the installed game data (pass a different sqpack folder as the first argument, or set `FFXIV_SQPACK`). It checks that the fixed ids still mean what the code expects and runs the checklist on made-up characters. It exits 1 if any check fails.
+
+## License
+
+Evercold Mammet is licensed under the [GNU Affero General Public License v3.0](LICENSE).

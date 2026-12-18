@@ -1,0 +1,7 @@
+<Project Sdk="Dalamud.NET.Sdk/15.0.0">
+  <PropertyGroup>
+    <Version>0.1.0.0</Version>
+    <Description>Evercold (8.0) preparation checklist: what to finish, spend, stock and claim before the expansion, read from your character.</Description>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+</Project>

@@ -24,6 +24,10 @@ Bags, armoury chest, equipped gear, crystals and currency are counted. The saddl
 
 See [SOURCES.md](SOURCES.md) for where each piece of advice comes from.
 
+## Language support
+
+English game clients only, for now. Want another language? [Open an issue](https://github.com/RancourousIvory/EvercoldMammet/issues/new) and say which one you play in.
+
 ## Install
 
 Evercold Mammet isn't in the official Dalamud plugin list. Add its custom repository instead:

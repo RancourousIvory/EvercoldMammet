@@ -3,16 +3,17 @@ using System.Linq;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface.Windowing;
+using RancourousIvory.Theme;
 
 namespace EvercoldMammet;
 
 /// <summary>The checklist, grouped by section, with a countdown and where each piece of advice comes from.</summary>
-public sealed class MainWindow : Window
+public sealed class MainWindow : ThemedWindow
 {
-    private static readonly Vector4 Green = new(0.45f, 0.85f, 0.45f, 1f);
-    private static readonly Vector4 Amber = new(1f, 0.75f, 0.3f, 1f);
-    private static readonly Vector4 Grey = new(0.65f, 0.65f, 0.65f, 1f);
-    private static readonly Vector4 Blue = new(0.55f, 0.75f, 1f, 1f);
+    private static readonly Vector4 Green = MammetTheme.Good;
+    private static readonly Vector4 Amber = MammetTheme.Warn;
+    private static readonly Vector4 Grey = MammetTheme.Muted;
+    private static readonly Vector4 Blue = MammetTheme.Info;
 
     private readonly Plugin plugin;
 

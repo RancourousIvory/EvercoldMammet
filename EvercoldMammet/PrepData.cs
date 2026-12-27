@@ -73,11 +73,24 @@ public sealed class PrepData
     /// <summary>Halone's Earring: the Evercold pre-order bonus (+30% EXP, levels 1-100, Disciples of War or Magic).</summary>
     public const uint HalonesEarring = 52439;
 
-    /// <summary>Item level of Augmented Credendum, the best level 90 gear (Poetics, Old Sharlayan).</summary>
+    /// <summary>Item level of Augmented Credendum, the best level 90 gear (Poetics, from Cihanti in Radz-at-Han).</summary>
     public const int Level90Target = 660;
 
     /// <summary>Fishing tackle (ItemUICategory 33): bait. In 8.0 bait stops being an item.</summary>
     public const uint FishingTackleCategory = 33;
+
+    /// <summary>Wrapped Gift and Gold Chocobo Feather: the Road to Evercold login gift (10 and 5 per character).</summary>
+    public const uint WrappedGift = 51268;
+    public const uint GoldChocoboFeather = 12994;
+
+    /// <summary>The Poetics row of the Tomestones sheet: what a tomestone shop's cost column holds in place of an item id.</summary>
+    private const uint PoeticsTomestone = 1;
+
+    /// <summary>
+    /// Moogle Treasure Trove, the Second Hunt for Astronomy: ends Monday 11 January 2027, 11:59 p.m. PST (guides,
+    /// citing the event notice).
+    /// </summary>
+    public static readonly DateTime MoogleTroveEndUtc = new(2027, 1, 12, 7, 59, 0, DateTimeKind.Utc);
 
     /// <summary>Dawntrail.</summary>
     public const uint DawntrailExpansion = 5;
@@ -91,6 +104,16 @@ public sealed class PrepData
     public List<CurrencyInfo> Currencies { get; } = new();
     public Dictionary<uint, string> ItemNames { get; } = new();
     public List<string> Problems { get; } = new();
+
+    /// <summary>Allagan Tomestone of Poetics, and how many the wallet holds.</summary>
+    public uint PoeticsItem { get; private set; }
+    public int PoeticsCap { get; private set; }
+
+    /// <summary>Price in Poetics of the leveling gear a Poetics shop sells, by item id.</summary>
+    public Dictionary<uint, int> PoeticsCost { get; } = new();
+
+    /// <summary>The current Moogle Treasure Trove's irregular tomestones (the newest kind, in each of its parts).</summary>
+    public List<uint> IrregularTomestones { get; } = new();
 
     /// <summary>Grand Company seals by Grand Company (1 Maelstrom, 2 Twin Adder, 3 Immortal Flames).</summary>
     public static readonly Dictionary<int, uint> SealItem = new() { [1] = 20, [2] = 21, [3] = 22 };
@@ -111,6 +134,14 @@ public sealed class PrepData
                 Tomestones.Add(new Tomestone(t.Item.RowId, Name(t.Item.RowId), t.Tomestones.ValueNullable?.WeeklyLimit ?? 0));
         if (Tomestones.Count == 0)
             Problems.Add("No current tomestones found in TomestonesItem");
+        foreach (var t in sheets.Sheet<TomestonesItem>())
+            if (t.Tomestones.RowId == PoeticsTomestone && items.TryGetRow(t.Item.RowId, out var poetics))
+            {
+                PoeticsItem = poetics.RowId;
+                PoeticsCap = (int)poetics.StackSize;
+            }
+        if (PoeticsItem == 0)
+            Problems.Add("Allagan Tomestone of Poetics not found in TomestonesItem");
 
         // The Keybound Brawler shop: the special shop whose prices are in MGC.
         foreach (var s in sheets.Sheet<SpecialShop>())
@@ -132,6 +163,34 @@ public sealed class PrepData
 
         LoadGear(sheets, items);
 
+        // Poetics prices of that gear: tomestone shops (currency type 4) name the tomestone by its Tomestones row.
+        foreach (var s in sheets.Sheet<SpecialShop>())
+        {
+            if (s.UseCurrencyType != 4)
+                continue;
+            foreach (var e in s.Item)
+            {
+                var costs = e.ItemCosts.Where(c => c.CurrencyCost != 0).ToList();
+                if (costs.Count != 1 || costs[0].ItemCost.RowId != PoeticsTomestone)
+                    continue;
+                foreach (var r in e.ReceiveItems.Where(r => Gear.ContainsKey(r.Item.RowId)))
+                    PoeticsCost[r.Item.RowId] = (int)costs[0].CurrencyCost;
+            }
+        }
+        if (!Gear.Values.Any(g => g.ItemLevel == Level90Target && g.LevelEquip == 90 && PoeticsCost.ContainsKey(g.ItemId)))
+            Problems.Add("No Poetics price found for the level 90 leveling gear");
+
+        // The newest irregular tomestone and its other parts ("... of Astronomy I", "... II").
+        var irregular = items.Where(i => i.Name.ExtractText().StartsWith("Irregular Tomestone", StringComparison.Ordinal)).ToList();
+        if (irregular.Count == 0)
+            Problems.Add("No irregular tomestones found");
+        else
+        {
+            var stem = irregular.MaxBy(i => i.RowId).Name.ExtractText().TrimEnd('I', 'V', 'X').TrimEnd();
+            foreach (var i in irregular.Where(i => i.Name.ExtractText().StartsWith(stem, StringComparison.Ordinal)))
+                IrregularTomestones.Add(i.RowId);
+        }
+
         foreach (var it in items)
             if (it.ItemUICategory.RowId == FishingTackleCategory && it.Name.ExtractText().Length > 0)
                 Bait.Add(it.RowId);
@@ -140,7 +199,7 @@ public sealed class PrepData
             if (items.TryGetRow(id, out var it))
                 Currencies.Add(new CurrencyInfo(id, it.Name.ExtractText(), (int)it.StackSize));
 
-        foreach (var id in new[] { FinalDawntrailMsq, Mgc, HalonesEarring })
+        foreach (var id in new[] { Mgc, HalonesEarring, WrappedGift, GoldChocoboFeather }.Concat(IrregularTomestones))
             ItemNames[id] = Name(id);
         foreach (var e in KeyboundShop)
             ItemNames[e.ItemId] = e.Name;

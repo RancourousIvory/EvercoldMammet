@@ -36,6 +36,13 @@ foreach (var e in d.KeyboundShop) Console.WriteLine($"     {(e.Unlockable ? "lea
 Check(d.KeyboundShop.Any(e => e.Name == "Keybound Coffer" && !e.Unlockable), "the Keybound Coffer isn't counted as something to learn");
 Check(d.KeyboundShop.Any(e => e.Name == "Wind-up Barret" && e.Unlockable), "Keybound shop has Wind-up Barret");
 
+// Login gift and Moogle Treasure Trove items.
+Check(Name(PrepData.WrappedGift) == "Wrapped Gift", "item 51268 is Wrapped Gift");
+Check(Name(PrepData.GoldChocoboFeather).Contains("Chocobo Feather"), $"item 12994 is Gold Chocobo Feather ({Name(PrepData.GoldChocoboFeather)})");
+Console.WriteLine("   irregular tomestones: " + string.Join(", ", d.IrregularTomestones.Select(Name)));
+Check(d.IrregularTomestones.Count is >= 1 and <= 3 && d.IrregularTomestones.All(id => Name(id).StartsWith("Irregular Tomestone of Astronomy")), "current irregular tomestones are the Astronomy ones");
+Check(Name(d.PoeticsItem).EndsWith("Poetics") && d.PoeticsCap == 2000, "Poetics found, wallet holds 2,000");
+
 // Leveling gear.
 var fend = d.Gear.Values.Where(g => g.Set == GearSet.Fending).ToList();
 var aim = d.Gear.Values.Where(g => g.Set == GearSet.Aiming).ToList();
@@ -72,6 +79,18 @@ Check(c1.Single(i => i.Title.StartsWith("PvP Series 12")).Title.Contains("levels
 Check(c1.Single(i => i.Title.StartsWith("Keybound Brawler")).Status == Status.Todo, "fresh: Keybound rewards to get");
 Check(c1.Count(i => i.Title.StartsWith("Fending set") || i.Title.StartsWith("Aiming set")) == 2 && c1.Where(i => i.Title.Contains(" set for ")).All(i => i.Status == Status.Todo), "fresh: both leveling sets to do");
 
+var story = c1.Single(i => i.Group == Checklist.Story);
+Check(story.Lines.Any(l => l.Contains("level 100")), "fresh: story notes the level 100 job the 7.5 quests need");
+Check(c1.Single(i => i.Title.StartsWith("Moogle Treasure Trove")).Status == Status.Info, "fresh: Treasure Trove shown with its end date");
+Check(c1.Any(i => i.Title.StartsWith("Login gift")) && c1.Any(i => i.Title.StartsWith("Crystalline Conflict")) && c1.Any(i => i.Title.StartsWith("Crucible Rankings")), "fresh: login gift, Crystalline Conflict and Crucible notes shown");
+var emptyFending = Checklist.BestSet(d, fresh, GearSet.Fending, 90);
+Check(Checklist.PoeticsToFinish(d, emptyFending, GearSet.Fending) == 3455 && Checklist.PoeticsToFinish(d, Checklist.BestSet(d, fresh, GearSet.Aiming, 90), GearSet.Aiming) == 3455, "an empty leveling set costs 3,455 Poetics (two rings)");
+Check(c1.Single(i => i.Title.StartsWith("Fending set")).Lines.Any(l => l.Contains("3,455") && l.Contains("1,500") && l.Contains("2,000")), "fresh: Fending set shows the Poetics needed, held and the wallet cap");
+var trove = new Snapshot { ItemCount = id => id == d.IrregularTomestones[^1] ? 40 : 0 };
+Check(Checklist.Build(d, trove, now).Single(i => i.Title.StartsWith("Moogle Treasure Trove")) is { Status: Status.Todo } mt && mt.Title.Contains("spend 40"), "Treasure Trove: 40 irregular tomestones to spend");
+Check(Checklist.Build(d, trove, new DateTime(2027, 1, 20, 0, 0, 0, DateTimeKind.Utc)).Single(i => i.Title.StartsWith("Moogle Treasure Trove")).Title.Contains("exchange your 40"), "after the event: leftover irregular tomestones to exchange");
+Check(!Checklist.Build(d, fresh, new DateTime(2027, 1, 20, 0, 0, 0, DateTimeKind.Utc)).Any(i => i.Title.StartsWith("Moogle Treasure Trove")), "after the event with none held: no Treasure Trove line");
+
 // A prepared character: a full Credendum Fending set (two different rings), story done, tomestones spent.
 var credFending = fend.Where(g => g.Name.StartsWith("Augmented Credendum") && g.LevelEquip == 90).ToList();
 var rings = fend.Where(g => g.Slot == Slot.Ring && g.LevelEquip == 90 && g.ItemLevel >= 660).Take(2).ToList();
@@ -85,6 +104,8 @@ var c2 = Checklist.Build(d, ready, now);
 var fendItem = c2.Single(i => i.Title.StartsWith("Fending set"));
 Console.WriteLine("   " + fendItem.Title + "\n     " + string.Join("\n     ", fendItem.Lines));
 Check(fendItem.Status == Status.Done, "ready: Fending leveling set complete");
+Check(!fendItem.Lines.Any(l => l.StartsWith("Poetics to fill")), "ready: no Poetics line on a finished set");
+Check(!c2.Single(i => i.Group == Checklist.Story).Lines.Any(), "ready: no level 100 note once the story is done");
 Check(c2.Single(i => i.Group == Checklist.Story).Status == Status.Done, "ready: story done");
 Check(c2.Single(i => i.Title.StartsWith("Named tomestones")).Status == Status.Done, "ready: no tomestones left");
 Check(c2.Single(i => i.Title.StartsWith("Wondrous Tails")).Status == Status.Done, "ready: a full journal lasts into early access");

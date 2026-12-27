@@ -43,7 +43,12 @@ public static class Checklist
 
         var list = new List<PrepItem>();
         list.Add(Msq(d, s));
+        list.Add(LoginGift(s));
         list.AddRange(Pvp(s));
+        list.Add(CrystallineConflict());
+        list.Add(Crucible());
+        if (MoogleTrove(d, s, nowUtc) is { } trove)
+            list.Add(trove);
         list.Add(Keybound(d, s));
         list.Add(Tomestones(d, s));
         list.Add(Bait(d, s));
@@ -66,10 +71,63 @@ public static class Checklist
                 "Early access needs Dawntrail registered and \"certain quests\" completed (official product page). Windborne (7.56) is the last Dawntrail main scenario quest (guide).");
         var left = d.DawntrailMsq.Where(q => !s.QuestDone(q.RowId)).ToList();
         var next = left.FirstOrDefault();
+        var lines = new List<string>();
+        if (next != null)
+        {
+            lines.Add($"Next: {next.Name}");
+            lines.Add($"Last: {d.DawntrailMsq[^1].Name}");
+        }
+        var best = BestCombatLevel(d, s);
+        if (best < 100)
+            lines.Add($"The 7.5 story (In Fate's Footsteps) needs a combat job at level 100: your highest is {best}.");
         return PrepItem.Of(Story, $"Finish the Dawntrail story: {left.Count} of {d.DawntrailMsq.Count} quests left", Status.Todo, Source.Guide,
             "Early access needs \"certain quests\" completed (official, not named). Evercold continues from Windborne, the last 7.56 quest (guide). " +
-            "Tales of Adventure: Winter's Prelude (Road to Evercold, needs Endwalker done) skips 6.1 through 7.4 but not 7.5 or 7.56.",
-            next == null ? [] : [$"Next: {next.Name}", $"Last: {d.DawntrailMsq[^1].Name}"]);
+            "The first 7.5 quest, In Fate's Footsteps, needs a Disciple of War or Magic at level 100, limited jobs aside, and Dawntrail registered (official campaign page). " +
+            "Tales of Adventure: Winter's Prelude, sold until 8.0, skips 6.1 through 7.4 but not 7.5 or 7.56. It needs Endwalker done and a combat job at level 90, " +
+            "and can't be used once Into the Mist (7.4) is complete (official).",
+            lines.ToArray());
+    }
+
+    private static int BestCombatLevel(PrepData d, Snapshot s) =>
+        d.Jobs.Where(j => j.Kind == JobKind.Combat).Select(j => s.Level(j.ExpArrayIndex)).DefaultIfEmpty(0).Max();
+
+    private static PrepItem LoginGift(Snapshot s) =>
+        PrepItem.Of(Ending, "Login gift: 10 Wrapped Gifts and 5 Gold Chocobo Feathers on every character", Status.Info, Source.Official,
+            "Sent by moogle delivery to every character on an account that had game time on or after 17 Aug 2026 and didn't qualify for the free login campaign. " +
+            "Each character has to log in before the 8.0 maintenance begins (official campaign page). Wrapped Gifts open into a random item; " +
+            "feathers are traded to a Calamity Salvager.",
+            $"This character holds {s.ItemCount(PrepData.WrappedGift):N0} Wrapped Gifts and {s.ItemCount(PrepData.GoldChocoboFeather):N0} Gold Chocobo Feathers. Check the moogle delivery if you expected more.",
+            "Log in on your other characters too.");
+
+    private static PrepItem CrystallineConflict() =>
+        PrepItem.Of(Ending, "Crystalline Conflict: claim last season's tier rewards", Status.Info, Source.Official,
+            "\"Tier rewards for Season Twenty-one must be claimed before the end of Season Twenty-two\" (7.58 patch notes). Bronze tier or higher: " +
+            "Seasonal Quartermaster, Wolves' Den Pier (X:4.9 Y:5.7). No end date for Season Twenty-two has been given. The plugin can't see whether you've claimed them.");
+
+    private static PrepItem Crucible() =>
+        PrepItem.Of(Ending, "Crucible Rankings: Season Two ends at the 8.0 maintenance", Status.Info, Source.Guide,
+            "The top 300 on each physical data center are rewarded by moogle delivery; one guide names the Tourmaline Golem mount. You need the Third Degree, " +
+            "\"Participate in rankings\" ticked, and attempts made on your Home World. Check your score with Lauda, Central Shroud (X:21.9 Y:22.8) (guides). The plugin can't read your rank.");
+
+    /// <summary>The Moogle Treasure Trove: null once it has ended and nothing is left to exchange.</summary>
+    private static PrepItem? MoogleTrove(PrepData d, Snapshot s, DateTime nowUtc)
+    {
+        var held = d.IrregularTomestones.Select(id => (id, n: s.ItemCount(id))).Where(x => x.n > 0).ToList();
+        var total = held.Sum(x => x.n);
+        var lines = held.Select(x => $"{d.ItemNames.GetValueOrDefault(x.id, $"item {x.id}")}: {x.n:N0}").ToArray();
+        const string leftovers = " Rewards for unfinished week 6 objectives of the First Hunt can be redeemed from an itinerant moogle in Limsa Lominsa, " +
+                                 "New Gridania or Ul'dah until the 8.0 maintenance starts (official, 7.58 patch notes).";
+        if (nowUtc < PrepData.MoogleTroveEndUtc)
+            return PrepItem.Of(Ending,
+                total > 0 ? $"Moogle Treasure Trove: spend {total:N0} irregular tomestones, event ends {Local(PrepData.MoogleTroveEndUtc)}"
+                    : $"Moogle Treasure Trove ends {Local(PrepData.MoogleTroveEndUtc)}",
+                total > 0 ? Status.Todo : Status.Info, Source.Guide,
+                "The Second Hunt for Astronomy stops giving irregular tomestones on 11 Jan 2027, 11:59 p.m. PST (guides). One guide says they can be exchanged until Patch 8.1; spend them sooner to be safe." + leftovers,
+                lines);
+        return total == 0 ? null
+            : PrepItem.Of(Ending, $"Moogle Treasure Trove: exchange your {total:N0} irregular tomestones", Status.Todo, Source.Guide,
+                "The event has ended. One guide says irregular tomestones can still be exchanged with an itinerant moogle until Patch 8.1; don't count on longer." + leftovers,
+                lines);
     }
 
     private static IEnumerable<PrepItem> Pvp(Snapshot s)
@@ -121,7 +179,8 @@ public static class Checklist
             held.Count == 0 ? "Named tomestones: none held" : "Spend your tomestones: " + string.Join(", ", held.Select(x => $"{x.n:N0} {Short(x.t.Name)}")),
             held.Count == 0 ? Status.Done : Status.Todo, Source.Official,
             "\"Allagan tomestones of poetics will be removed\" and \"the separate named varieties … will no longer exist\" (Fan Festival 2026 Q&A). " +
-            "What happens to amounts you hold hasn't been announced, so spending them is the safe choice. Augmented Credendum (660, Old Sharlayan) is a Poetics buy that also makes a leveling set for the new jobs.");
+            "Allagan tomestones stay as one general currency, earned alongside weekly Adventurer Activity points that can't be saved for the next week (Q&A). " +
+            "What happens to amounts you hold hasn't been announced, so spending them is the safe choice. Augmented Credendum (i660, from Cihanti in Radz-at-Han) is a Poetics buy that also makes a leveling set for the new jobs.");
     }
 
     private static string Short(string tomestone) => tomestone.Replace("Allagan Tomestone of ", "");
@@ -171,16 +230,37 @@ public static class Checklist
         lines.Add(at100.Count == top.Count
             ? $"Level 100 set: all {top.Count} slots, lowest i{at100.Min(p => p.Item!.ItemLevel)}"
             : $"Level 100 set: {at100.Count}/{top.Count} slots");
+        if (PoeticsToFinish(d, picks, set) is { } cost && cost > 0)
+        {
+            var have = s.ItemCount(d.PoeticsItem);
+            lines.Add($"Poetics to fill the {picks.Count - good} slots below i{PrepData.Level90Target}: {cost:N0} (you hold {have:N0}"
+                      + (cost > d.PoeticsCap ? $"; the wallet holds {d.PoeticsCap:N0}, so buy as you earn)" : ")"));
+        }
         return PrepItem.Of(NewJobs, $"{set} set for {job}: {good}/{picks.Count} slots at i{PrepData.Level90Target}+ (level 90)",
             good == picks.Count ? Status.Done : Status.Todo, Source.Guide,
-            $"The new jobs are expected to start at level 90 (guides; not yet official). Augmented Credendum of {set} (i{PrepData.Level90Target}, Poetics, Old Sharlayan) is the best level 90 gear. " +
+            $"The new jobs are expected to start at level 90 (guides; not yet official). Augmented Credendum of {set} (i{PrepData.Level90Target}, Poetics, from Cihanti in Radz-at-Han) is the best level 90 gear. " +
             "Bastion is a tank and Zephyr physical ranged (official); that they wear Fending and Aiming is the usual pattern, not announced. Both can only be played in Evolved Mode (official). Bags, armoury and equipped gear are counted.",
             lines.ToArray());
     }
 
+    /// <summary>Poetics needed to buy the shop's level 90 piece for every slot below the target (the ring isn't unique, so two are counted); null when a price is missing.</summary>
+    public static int? PoeticsToFinish(PrepData d, List<SlotPick> picks, GearSet set)
+    {
+        var total = 0;
+        foreach (var p in picks.Where(p => !(p.Item?.ItemLevel >= PrepData.Level90Target)))
+        {
+            var price = d.Gear.Values.Where(g => g.Set == set && g.Slot == p.Slot && g.LevelEquip == 90 && g.ItemLevel == PrepData.Level90Target && d.PoeticsCost.ContainsKey(g.ItemId))
+                .Select(g => (int?)d.PoeticsCost[g.ItemId]).FirstOrDefault();
+            if (price == null)
+                return null;
+            total += price.Value;
+        }
+        return total;
+    }
+
     private static PrepItem Unlock(PrepData d, Snapshot s)
     {
-        var best = d.Jobs.Where(j => j.Kind == JobKind.Combat).Max(j => s.Level(j.ExpArrayIndex));
+        var best = BestCombatLevel(d, s);
         return PrepItem.Of(NewJobs, best >= 90 ? $"A combat job at level 90 or higher (highest {best})" : $"Get a combat job to level 90 (highest {best})",
             best >= 90 ? Status.Done : Status.Todo, Source.Guide,
             "A guide says the new jobs need another combat job at level 90, like past level-starting jobs. Not yet official.");

@@ -43,6 +43,8 @@ public sealed class Plugin : IDalamudPlugin
     private DateTime? pendingSince = DateTime.MinValue;
     private DateTime lastRead = DateTime.MinValue;
     private bool readFailed;
+    private readonly ProgressExport export;
+    private bool exportFailed;
     private long dtrMinute;
     private List<PrepItem>? dtrItems;
 
@@ -51,6 +53,7 @@ public sealed class Plugin : IDalamudPlugin
         Config = PluginInterface.GetPluginConfig() as Configuration ?? new Configuration();
         Data = new PrepData(new DalamudSheets(DataManager));
         State = new GameState(Data);
+        export = new ProgressExport(Data);
         foreach (var p in Data.Problems)
             Log.Warning($"Evercold Mammet: {p}");
         Log.Information($"Evercold Mammet: {Data.DawntrailMsq.Count} Dawntrail MSQ quests, {Data.Gear.Count} leveling pieces, {Data.KeyboundShop.Count} Keybound items");
@@ -131,7 +134,10 @@ public sealed class Plugin : IDalamudPlugin
             try
             {
                 if (State.Read())
+                {
                     Items = Checklist.Build(Data, State.Snapshot, now);
+                    Export();
+                }
                 else
                     Request(); // bags still loading: try again shortly instead of at the next fallback
                 readFailed = false;
@@ -145,6 +151,24 @@ public sealed class Plugin : IDalamudPlugin
         }
 
         UpdateServerInfoBar(now);
+    }
+
+    /// <summary>A failure here must not stop the checklist.</summary>
+    private void Export()
+    {
+        if (!Config.ExportProgress)
+            return;
+        try
+        {
+            export.Write(State.Snapshot);
+            exportFailed = false;
+        }
+        catch (Exception e)
+        {
+            if (!exportFailed)
+                Log.Error(e, "Failed to write the progress file");
+            exportFailed = true;
+        }
     }
 
     /// <summary>Rebuilds the entry's text only after a read or when the minute changes, not every frame.</summary>

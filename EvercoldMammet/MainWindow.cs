@@ -41,7 +41,12 @@ public sealed class MainWindow : ThemedWindow
         changed |= ImGui.Checkbox("Show why", ref c.ShowWhy);
         ImGui.SameLine();
         changed |= ImGui.Checkbox("Countdown in server info bar", ref c.ShowServerInfoBar);
-        if (changed)
+        var export = ImGui.Checkbox("Save my progress to a file", ref c.ExportProgress);
+        if (ImGui.IsItemHovered())
+            ImGui.SetTooltip("For a page or script on this PC that follows your progress: finished quests, duties, levels, reputation\nand a few currencies. Written to this plugin's config folder when something changes. Nothing is uploaded.");
+        if (export)
+            plugin.Request();
+        if (changed || export)
             c.Save();
 
         var items = plugin.Items;

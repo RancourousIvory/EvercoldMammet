@@ -24,6 +24,10 @@ Bags, armoury chest, equipped gear, crystals and currency are counted. The saddl
 
 See [SOURCES.md](SOURCES.md) for where each piece of advice comes from.
 
+## Progress file
+
+Tick **Save my progress to a file** to have the plugin write `progress-<character id>.json` to its config folder whenever something changes, for a page or script on your PC that follows along. It holds finished and accepted quests, open and cleared Dawntrail duties, flying unlocks, job levels, Dawntrail society reputation, tomestones, PvP series, Keybound Brawler and Wondrous Tails. It's off by default and nothing is uploaded.
+
 ## Language support
 
 English game clients only, for now. Want another language? [Open an issue](https://github.com/RancourousIvory/EvercoldMammet/issues/new) and say which one you play in.

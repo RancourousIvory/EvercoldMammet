@@ -17,5 +17,8 @@ public class Configuration : IPluginConfiguration
     /// <summary>Show why each item matters (and where the advice comes from) under it.</summary>
     public bool ShowWhy = true;
 
+    /// <summary>Write a progress file other tools on this PC can read.</summary>
+    public bool ExportProgress = false;
+
     public void Save() => Plugin.PluginInterface.SavePluginConfig(this);
 }

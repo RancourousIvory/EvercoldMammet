@@ -15,8 +15,15 @@ public sealed record PrepItem(string Group, string Title, Status Status, Source 
         new(group, title, status, source, why, lines);
 }
 
-/// <summary>One slot of a leveling set: the best piece you hold for it (null when none).</summary>
-public sealed record SlotPick(Slot Slot, GearItem? Item);
+/// <summary>
+/// One slot of a leveling set: the best piece you hold for it (null when none). ExpEarring marks the ear slot when
+/// you hold Halone's Earring, which you'd wear there while leveling whatever else you own.
+/// </summary>
+public sealed record SlotPick(Slot Slot, GearItem? Item, bool ExpEarring = false)
+{
+    /// <summary>Nothing to buy for this slot: the EXP earring, or a piece at the level 90 target.</summary>
+    public bool Ready => ExpEarring || Item?.ItemLevel >= PrepData.Level90Target;
+}
 
 /// <summary>
 /// The Evercold preparation checklist, worked out from game data and a snapshot of the character. Pure, so the
@@ -215,7 +222,7 @@ public static class Checklist
                 picks.Add(new SlotPick(slot, second));
             }
             else
-                picks.Add(new SlotPick(slot, options.FirstOrDefault()));
+                picks.Add(new SlotPick(slot, options.FirstOrDefault(), slot == Slot.Ears && s.ItemCount(PrepData.HalonesEarring) > 0));
         }
         return picks;
     }
@@ -223,12 +230,13 @@ public static class Checklist
     private static PrepItem LevelingSet(PrepData d, Snapshot s, GearSet set, string job)
     {
         var picks = BestSet(d, s, set, 90);
-        var good = picks.Count(p => p.Item?.ItemLevel >= PrepData.Level90Target);
-        var lines = picks.Select(p => $"{p.Slot}: {(p.Item == null ? "none" : $"{p.Item.Name} (i{p.Item.ItemLevel}, Lv {p.Item.LevelEquip})")}").ToList();
+        var good = picks.Count(p => p.Ready);
+        var lines = picks.Select(p => $"{p.Slot}: {(p.ExpEarring ? "Halone's Earring (+30% EXP to level 100)" : p.Item == null ? "none" : $"{p.Item.Name} (i{p.Item.ItemLevel}, Lv {p.Item.LevelEquip})")}").ToList();
         var top = BestSet(d, s, set, 100);
-        var at100 = top.Where(p => p.Item?.LevelEquip == 100).ToList();
+        var at100 = top.Where(p => p.ExpEarring || p.Item?.LevelEquip == 100).ToList();
+        var lowest = at100.Where(p => !p.ExpEarring).Select(p => p.Item!.ItemLevel).DefaultIfEmpty(0).Min();
         lines.Add(at100.Count == top.Count
-            ? $"Level 100 set: all {top.Count} slots, lowest i{at100.Min(p => p.Item!.ItemLevel)}"
+            ? $"Level 100 set: all {top.Count} slots, lowest i{lowest}"
             : $"Level 100 set: {at100.Count}/{top.Count} slots");
         if (PoeticsToFinish(d, picks, set) is { } cost && cost > 0)
         {
@@ -239,7 +247,8 @@ public static class Checklist
         return PrepItem.Of(NewJobs, $"{set} set for {job}: {good}/{picks.Count} slots at i{PrepData.Level90Target}+ (level 90)",
             good == picks.Count ? Status.Done : Status.Todo, Source.Guide,
             $"The new jobs are expected to start at level 90 (guides; not yet official). Augmented Credendum of {set} (i{PrepData.Level90Target}, Poetics, from Cihanti in Radz-at-Han) is the best level 90 gear. " +
-            "Bastion is a tank and Zephyr physical ranged (official); that they wear Fending and Aiming is the usual pattern, not announced. Both can only be played in Evolved Mode (official). Bags, armoury and equipped gear are counted.",
+            "Bastion is a tank and Zephyr physical ranged (official); that they wear Fending and Aiming is the usual pattern, not announced. Both can only be played in Evolved Mode (official). Bags, armoury and equipped gear are counted. " +
+            "Halone's Earring, if you hold it, fills the ear slot: its attributes scale with your level and its EXP bonus lasts to level 100 (official).",
             lines.ToArray());
     }
 
@@ -247,7 +256,7 @@ public static class Checklist
     public static int? PoeticsToFinish(PrepData d, List<SlotPick> picks, GearSet set)
     {
         var total = 0;
-        foreach (var p in picks.Where(p => !(p.Item?.ItemLevel >= PrepData.Level90Target)))
+        foreach (var p in picks.Where(p => !p.Ready))
         {
             var price = d.Gear.Values.Where(g => g.Set == set && g.Slot == p.Slot && g.LevelEquip == 90 && g.ItemLevel == PrepData.Level90Target && d.PoeticsCost.ContainsKey(g.ItemId))
                 .Select(g => (int?)d.PoeticsCost[g.ItemId]).FirstOrDefault();

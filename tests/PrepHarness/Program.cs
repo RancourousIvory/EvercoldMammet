@@ -91,6 +91,17 @@ Check(Checklist.Build(d, trove, now).Single(i => i.Title.StartsWith("Moogle Trea
 Check(Checklist.Build(d, trove, new DateTime(2027, 1, 20, 0, 0, 0, DateTimeKind.Utc)).Single(i => i.Title.StartsWith("Moogle Treasure Trove")).Title.Contains("exchange your 40"), "after the event: leftover irregular tomestones to exchange");
 Check(!Checklist.Build(d, fresh, new DateTime(2027, 1, 20, 0, 0, 0, DateTimeKind.Utc)).Any(i => i.Title.StartsWith("Moogle Treasure Trove")), "after the event with none held: no Treasure Trove line");
 
+// Halone's Earring fills the ear slot of both sets and comes off the Poetics totals.
+var earring = new Snapshot { ItemCount = id => id == PrepData.HalonesEarring ? 1 : 0 };
+foreach (var set in new[] { GearSet.Fending, GearSet.Aiming })
+{
+    var withEarring = Checklist.BestSet(d, earring, set, 90);
+    Check(withEarring.Single(p => p.Slot == Slot.Ears).Ready && withEarring.Count(p => p.Ready) == 1, $"{set}: Halone's Earring fills the ear slot only");
+    Check(Checklist.PoeticsToFinish(d, withEarring, set) == 3455 - 280, $"{set}: the earring takes 280 Poetics off the set (3,175)");
+}
+var c3 = Checklist.Build(d, earring, now).Single(i => i.Title.StartsWith("Fending set"));
+Check(c3.Title.Contains("1/10") && c3.Lines.Any(l => l.StartsWith("Ears: Halone's Earring")) && c3.Lines.Any(l => l.Contains("Level 100 set: 1/10")), "earring: Fending set shows 1/10 with the earring in the ear slot");
+
 // A prepared character: a full Credendum Fending set (two different rings), story done, tomestones spent.
 var credFending = fend.Where(g => g.Name.StartsWith("Augmented Credendum") && g.LevelEquip == 90).ToList();
 var rings = fend.Where(g => g.Slot == Slot.Ring && g.LevelEquip == 90 && g.ItemLevel >= 660).Take(2).ToList();

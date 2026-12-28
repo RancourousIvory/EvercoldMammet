@@ -14,7 +14,7 @@ A Dalamud plugin that checks your character against a list of things to get done
 | Story | Dawntrail MSQ through Windborne (7.56): how many quests are left, which is next, and whether you have the level 100 combat job the 7.5 quests need |
 | Ends at 8.0 | The login gift, PvP Series rewards not yet claimed (this series and the previous one), Crystalline Conflict season rewards, Crucible Rankings, Moogle Treasure Trove tomestones you still hold and when the event ends, and Keybound Brawler unlockables you haven't learned, with their MGC cost |
 | Spend before 8.0 | Named tomestones you hold (Poetics and the named ones are being removed), and fishing bait (bait stops being an item, so don't buy more) |
-| New jobs (Bastion, Zephyr) | Your best Fending and Aiming level 90 set against i660 (Augmented Credendum) and the Poetics it takes to fill the gaps, a combat job at 90, and Halone's Earring |
+| New jobs (Bastion, Zephyr) | Your best Fending and Aiming level 90 set against i660 (Augmented Credendum) and the Poetics it takes to fill the gaps, a combat job at 90, and Halone's Earring, which fills the ear slot of both sets if you hold it |
 | Levels | Combat jobs (limited jobs aside), healers, crafters and gatherers at 100 |
 | Bank launch-day EXP | When to pick up a Wondrous Tails journal so it lasts into early access, plus how many quests, leves and allied society dailies you're holding |
 | Inventory | Free bag slots |

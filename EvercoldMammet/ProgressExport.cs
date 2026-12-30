@@ -6,6 +6,7 @@ using System.Text.Json;
 using FFXIVClientStructs.FFXIV.Client.Game;
 using FFXIVClientStructs.FFXIV.Client.Game.UI;
 using Lumina.Excel.Sheets;
+using Achievement = Lumina.Excel.Sheets.Achievement;
 using InstanceContent = Lumina.Excel.Sheets.InstanceContent;
 
 namespace EvercoldMammet;
@@ -13,7 +14,7 @@ namespace EvercoldMammet;
 /// <summary>
 /// Writes progress-&lt;character id&gt;.json to the plugin's config folder, for a local page or script that wants to follow
 /// along. Off unless the player turns it on. Only ids and numbers, only on this PC, and only when something changed.
-/// Runs on the framework thread; the file is about 40 KB.
+/// Runs on the framework thread; the file is about 60 KB.
 /// </summary>
 public sealed class ProgressExport(PrepData data)
 {
@@ -27,6 +28,10 @@ public sealed class ProgressExport(PrepData data)
         .Where(c => c.ContentLinkType == 1 && c.TerritoryType.ValueNullable?.ExVersion.RowId == PrepData.DawntrailExpansion)
         .Select(c => c.Content.RowId).Distinct().ToArray();
 
+    private readonly Achievement[] achievements = Plugin.DataManager.GetExcelSheet<Achievement>()
+        .Where(a => a.RowId > 0 && a.Name.ByteLength > 0).ToArray();
+
+    private readonly SavedAchievements savedAchievements = new();
     private string last = "";
 
     public unsafe void Write(Snapshot s)
@@ -35,6 +40,11 @@ public sealed class ProgressExport(PrepData data)
         var qm = QuestManager.Instance();
         if (ps == null || qm == null || ps->ContentId == 0)
             return;
+        var dir = Plugin.PluginInterface.ConfigDirectory.FullName;
+        var path = Path.Combine(dir, $"progress-{ps->ContentId}.json");
+        // Never asks the server for the list; it is there once the player has opened the Achievements window.
+        var finished = savedAchievements.Update(ps->ContentId, path, Plugin.UnlockState.IsAchievementListLoaded
+            ? achievements.Where(a => Plugin.UnlockState.IsAchievementComplete(a)).Select(a => a.RowId).ToArray() : null, DateTime.UtcNow);
         var instances = Plugin.DataManager.GetExcelSheet<InstanceContent>();
         var societies = new Dictionary<string, object>();
         foreach (var id in Societies)
@@ -58,16 +68,50 @@ public sealed class ProgressExport(PrepData data)
                 have = s.ItemCount(PrepData.Mgc),
                 left = data.KeyboundShop.Where(e => e.Unlockable && !s.ItemUnlocked(e.ItemId)).Select(e => new { name = e.Name, cost = e.Cost }).ToArray(),
             },
-            journal = s.HasJournal ? new { stickers = s.Stickers, expires = s.JournalExpiresUtc } : null,
+            journal = s.HasJournal ? new { stickers = s.Stickers, expires = s.JournalExpiresUtc, duties = JournalDuties(ps) } : null,
+            achievements = finished == null ? null : new { done = finished.Done, read = finished.Read },
         };
         var json = JsonSerializer.Serialize(body);
         if (json == last)
             return;
-        var dir = Plugin.PluginInterface.ConfigDirectory.FullName;
-        var path = Path.Combine(dir, $"progress-{ps->ContentId}.json");
         Directory.CreateDirectory(dir);
         File.WriteAllText(path + ".tmp", json);
         File.Move(path + ".tmp", path, true);
         last = json;
+    }
+
+    /// <summary>
+    /// The journal's 16 duties in its own order. "duty" is the instance content id when the entry is one duty, and null
+    /// for a group such as "Dungeons (Lv. 100)". A claimable duty is done but its sticker hasn't been taken.
+    /// </summary>
+    private static unsafe object[] JournalDuties(PlayerState* ps)
+    {
+        var sheet = Plugin.DataManager.GetExcelSheet<WeeklyBingoOrderData>();
+        var instances = Plugin.DataManager.GetExcelSheet<InstanceContent>();
+        var list = new List<object>();
+        for (var i = 0; i < ps->WeeklyBingoOrderData.Length; i++)
+        {
+            uint id = ps->WeeklyBingoOrderData[i];
+            var name = "";
+            uint? duty = null;
+            if (sheet.TryGetRow(id, out var row))
+            {
+                if (row.Type == 0 && instances.TryGetRow(row.Data.RowId, out var instance))
+                {
+                    duty = row.Data.RowId;
+                    name = instance.ContentFinderCondition.ValueNullable?.Name.ExtractText() ?? "";
+                }
+                else
+                    name = row.Text.ValueNullable?.Description.ExtractText() ?? "";
+            }
+            var state = ps->GetWeeklyBingoTaskStatus(i) switch
+            {
+                PlayerState.WeeklyBingoTaskStatus.Claimable => "claimable",
+                PlayerState.WeeklyBingoTaskStatus.Claimed => "claimed",
+                _ => "open",
+            };
+            list.Add(new { id, name, duty, state });
+        }
+        return list.ToArray();
     }
 }

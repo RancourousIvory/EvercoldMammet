@@ -26,7 +26,9 @@ See [SOURCES.md](SOURCES.md) for where each piece of advice comes from.
 
 ## Progress file
 
-Tick **Save my progress to a file** to have the plugin write `progress-<character id>.json` to its config folder whenever something changes, for a page or script on your PC that follows along. It holds finished and accepted quests, open and cleared Dawntrail duties, flying unlocks, job levels, Dawntrail society reputation, tomestones, PvP series, Keybound Brawler and Wondrous Tails. It's off by default and nothing is uploaded.
+Tick **Save my progress to a file** to have the plugin write `progress-<character id>.json` to its config folder whenever something changes, for a page or script on your PC that follows along. It holds finished and accepted quests, open and cleared Dawntrail duties, flying unlocks, job levels, Dawntrail society reputation, tomestones, PvP series, Keybound Brawler, Wondrous Tails (stickers, and the 16 duties with whether each is done) and finished achievements. It's off by default and nothing is uploaded.
+
+The game only loads your achievements when you open the Achievements window, and the plugin doesn't ask for them itself. Open that window once in a session to bring the list up to date; until then the file keeps the last list, with the time it was read.
 
 ## Language support
 
